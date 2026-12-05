@@ -1138,10 +1138,10 @@ function ddCargar(){
   const el = document.getElementById('dd-list');
   el.innerHTML = '<div class="empty-mini">Cargando...</div>';
   ddClearMsgs();
-  adminCall('adminGetDeudasPendientes', [cafeId || null], function(data){
+  adminCall('adminGetDeudasPendientes', [cafeId], function(data){
     ddDeudas = data || [];
     ddRenderLista();
-  }, function(){ el.innerHTML = '<div class="empty-mini">Error al cargar las deudas.</div>'; });
+  }, function(err){ el.innerHTML = '<div class="empty-mini">Error al cargar las deudas: ' + x((err && err.message) || 'desconocido') + '</div>'; });
 }
 
 function ddRenderLista(){
