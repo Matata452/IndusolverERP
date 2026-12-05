@@ -365,7 +365,7 @@
           <div class="help-step"><div class="num">2</div><div>Bookbuster busca el libro y contacta al cliente.</div></div>
           <div class="help-step"><div class="num">3</div><div>Cuando llega, aparece en <strong>En camino</strong> → tocá <em>Llegó</em> para confirmar la recepción.</div></div>
           <div class="help-step"><div class="num">4</div><div>Cuando el cliente pasa a retirarlo, aparece en <strong>Listos para retirar</strong> → tocá <em>Cobrar</em> y completá la venta.</div></div>
-          <div class="help-warn">⚠️ Los encargos siempre tienen comisión del 30%.</div>
+          <div class="help-warn">⚠️ Los encargos siempre tienen comisión del 20%.</div>
         </div>
       </div>
       <div class="help-section">
@@ -600,7 +600,7 @@ function renderVentasDisplay(ventas){
 function fmt(n){n=Math.round(Number(n)||0);let s=n.toString(),r='';for(let i=0;i<s.length;i++){if(i>0&&(s.length-i)%3===0)r+='.';r+=s[i];}return '$ '+r;}
 function fDate(d){if(!d)return '';const dt=d instanceof Date?d:new Date(d);if(isNaN(dt))return String(d);return dt.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'});}
 function x(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function comPctPorModalidad_(modalidad){return modalidad==='firme'?30:(modalidad==='donacion'?40:20);}
+function comPctPorModalidad_(modalidad){return modalidad==='firme'?30:20;}
 let _tt;function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),3200);}
 function toggleHelp(hdr){hdr.classList.toggle('open');hdr.nextElementSibling.classList.toggle('open');}
 
@@ -658,7 +658,7 @@ function abrirCheckoutEncargo(i){
     <div style="font-weight:700;font-size:1.05rem;margin-bottom:.2rem">${x(enc.titulo)}</div>
     ${enc.autor?`<div style="color:var(--muted);font-size:.88rem;margin-bottom:.4rem">${x(enc.autor)}</div>`:''}
     <div style="font-size:.85rem;color:var(--muted)">👤 ${x(enc.cliente_nombre)}${enc.cliente_whatsapp?' · <span style="color:var(--accent)">'+x(enc.cliente_whatsapp)+'</span>':''}</div>
-    ${prepago?'':(esDirecto?'<span class="badge" style="margin-top:.4rem;display:inline-block">Encargo directo — sin comisión</span>':'<span class="badge badge-f" style="margin-top:.4rem;display:inline-block">Firme — comisión 30%</span>')}`;
+    ${prepago?'':(esDirecto?'<span class="badge" style="margin-top:.4rem;display:inline-block">Encargo directo — sin comisión</span>':'<span class="badge badge-f" style="margin-top:.4rem;display:inline-block">Firme — comisión 20%</span>')}`;
   document.getElementById('enc-prepago-nota').style.display=prepago?'':'none';
   document.getElementById('enc-form-cobro').style.display=prepago?'none':'';
   document.getElementById('enc-pvp').value='';
@@ -696,7 +696,7 @@ function recalcularEnc(){
   const pvp=parseFloat(document.getElementById('enc-pvp').value)||0;
   const precio=Math.round(pvp*(1-descuentoEnc/100));
   const esDirecto=esEncargoDirecto_(selectedEncargo);
-  const comision=esDirecto?0:Math.round(precio*0.3);
+  const comision=esDirecto?0:Math.round(precio*0.2);
   const neto=precio-comision;
   const box=document.getElementById('enc-price-box');
   const btn=document.getElementById('enc-btn-checkout');
@@ -704,13 +704,13 @@ function recalcularEnc(){
   if(pvp>0){
     box.style.display='';
     document.getElementById('enc-pb-precio').textContent='Precio de venta: '+fmt(precio);
-    document.getElementById('enc-pb-comis').textContent=esDirecto?'Sin comisión — encargo directo de Bookbuster':'Tu comisión: '+fmt(comision)+' (30%)';
+    document.getElementById('enc-pb-comis').textContent=esDirecto?'Sin comisión — encargo directo de Bookbuster':'Tu comisión: '+fmt(comision)+' (20%)';
     btn.disabled=false;
     if(tipoPagoEnc==='cafe'){
       nota.style.display='';
       nota.innerHTML=esDirecto
         ? '⚠️ Tenés que transferirle a Bookbuster: <strong>'+fmt(neto)+'</strong> (sin comisión, es un encargo directo)'
-        : '⚠️ Tenés que transferirle a Bookbuster: <strong>'+fmt(neto)+'</strong> (precio − comisión del 30%)';
+        : '⚠️ Tenés que transferirle a Bookbuster: <strong>'+fmt(neto)+'</strong> (precio − comisión del 20%)';
     } else{nota.style.display='none';}
   } else {
     box.style.display='none';btn.disabled=true;nota.style.display='none';
@@ -750,12 +750,12 @@ function confirmarVentaEncargo(){
   if(!pvp){toast('Ingresá el precio del libro.');return;}
   const precio=Math.round(pvp*(1-descuentoEnc/100));
   const esDirecto=esEncargoDirecto_(selectedEncargo);
-  const comision=esDirecto?0:Math.round(precio*0.3);
+  const comision=esDirecto?0:Math.round(precio*0.2);
   btn.disabled=true;btn.textContent='Guardando...';
   google.script.run.withSuccessHandler(function(res){
     if(res.ok){
       const neto=precio-comision;
-      let rows=`<div class="row"><span>${x(selectedEncargo.titulo)}</span></div><div class="sep"></div><div class="row"><span>Precio de venta</span><strong>${fmt(precio)}</strong></div><div class="row"><span>${esDirecto?'Comisión':'Tu comisión (30%)'}</span><strong>${esDirecto?'Sin comisión (encargo directo)':fmt(comision)}</strong></div>`;
+      let rows=`<div class="row"><span>${x(selectedEncargo.titulo)}</span></div><div class="sep"></div><div class="row"><span>Precio de venta</span><strong>${fmt(precio)}</strong></div><div class="row"><span>${esDirecto?'Comisión':'Tu comisión (20%)'}</span><strong>${esDirecto?'Sin comisión (encargo directo)':fmt(comision)}</strong></div>`;
       if(tipoPagoEnc==='cafe')rows+=`<div class="sep"></div><div class="row"><span>⚠️ Transferir a Bookbuster</span><strong>${fmt(neto)}</strong></div>`;
       document.getElementById('enc-success-detail').innerHTML=rows;
       document.getElementById('enc-checkout').style.display='none';

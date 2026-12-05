@@ -835,8 +835,8 @@ function registrarVentaEncargo(payload) {
     if (esDirecto) payload.tipoPago = 'transfer_bookbuster';
 
     // TODO: cuando se definan comisiones distintas por canal, ramificar
-    // acá según `canal` (hoy 30% para cafe y web por igual).
-    const comisionPct   = esDirecto ? 0 : 30;
+    // acá según `canal` (hoy 20% para cafe y web por igual).
+    const comisionPct   = esDirecto ? 0 : 20;
     const comisionMonto = esDirecto ? 0 : Math.round(payload.precioFinal * comisionPct / 100);
     const id            = newId_('V');
 
@@ -1112,7 +1112,7 @@ function adminMarcarDeudasPagadas(pin, ids) {
 // precio empleados, o un encargo normal con comisión) de los encargos
 // directos (comisión 0 — la única señal confiable, ya que tanto el
 // prepago registrado al crear el encargo como el pagado al retirar
-// quedan con comision_pct 0; un encargo "de verdad" siempre tiene 30%).
+// quedan con comision_pct 0; un encargo "de verdad" siempre tiene 20%).
 function getDashboardVentas_() {
   const ventas = getRows_('Ventas');
   const isTestCafe  = (c) => String(c || '').toLowerCase().includes('test');
