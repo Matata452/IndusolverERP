@@ -272,9 +272,9 @@ function registrarEncargo(payload) {
     const titulos = {
       compra:   canal === 'web' ? '📱 <b>Encargo desde el catálogo web</b>\n' : '📋 <b>Nuevo encargo</b>\n',
       venta:    '💰 <b>Alguien quiere vender sus libros</b>' + (canal === 'web' ? ' (catálogo web)' : '') + '\n',
-      contacto: '💬 <b>Mensaje desde el catálogo web</b>\n'
+      contacto: canal === 'web' ? '💬 <b>Mensaje desde el catálogo web</b>\n' : '🔍 <b>El café no encuentra un libro en el stock</b>\n'
     };
-    const etiquetaMensaje = tipo === 'contacto' ? '📝 Mensaje: ' : '📚 Libro(s): ';
+    const etiquetaMensaje = tipo !== 'contacto' ? '📚 Libro(s): ' : (canal === 'web' ? '📝 Mensaje: ' : '🔎 Buscaba: ');
 
     notificarTelegram_(
       titulos[tipo] +

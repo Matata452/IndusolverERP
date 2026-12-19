@@ -132,16 +132,8 @@
           <div class="loading">Cargando libros...</div>
         </div>
         <div class="divider"></div>
-        <p style="font-size:.85rem;color:var(--muted);margin-bottom:.6rem">¿No está en la lista?</p>
-        <div class="form-row">
-          <span class="label">Título</span>
-          <input type="text" id="manual-titulo" placeholder="Nombre del libro" autocomplete="off">
-        </div>
-        <div class="form-row">
-          <span class="label">Autor</span>
-          <input type="text" id="manual-autor" placeholder="Nombre del autor" autocomplete="off">
-        </div>
-        <button class="btn btn-outline" onclick="selectManual()">Continuar con este libro →</button>
+        <p style="font-size:.85rem;color:var(--muted);margin-bottom:.6rem">¿No está en la lista? Puede ser un error de búsqueda — avisale a Bookbuster en vez de cargarlo a mano.</p>
+        <button class="btn btn-outline" id="btn-avisar-no-encontrado" onclick="avisarNoEncontrado()">📣 Avisar que no lo encuentro</button>
       </div>
       <div id="sv-form" style="display:none">
         <button class="btn-back" onclick="volverBusqueda()">← Volver</button>
@@ -435,12 +427,24 @@ function renderStockList(books){
   el.innerHTML=books.map((b,i)=>`<div class="book-item" onclick="selectBook(${i})"><div class="book-info"><div class="book-title">${x(b.titulo)}</div><div class="book-author">${x(b.autor)}</div>${b.isbn?`<div class="book-isbn">ISBN ${x(b.isbn)}</div>`:''}</div><span class="badge ${b.modalidad==='firme'?'badge-f':(b.modalidad==='donacion'?'badge-d':'badge-c')}">${b.modalidad==='firme'?'Tuyo':(b.modalidad==='donacion'?'Donación':'Consig')}</span></div>`).join('');
 }
 function selectBook(i){selectedBook=_stockResults[i];abrirFormVenta();}
-function selectManual(){
-  const titulo=document.getElementById('manual-titulo').value.trim();
-  if(!titulo){toast('Escribí el título del libro.');return;}
-  const autor=document.getElementById('manual-autor').value.trim();
-  selectedBook={titulo,autor,modalidad:'consignacion',id_ejemplar:'',isbn:''};
-  abrirFormVenta();
+function avisarNoEncontrado(){
+  const q=document.getElementById('search-input').value.trim();
+  if(!q){toast('Escribí en el buscador qué libro estabas buscando.');return;}
+  const btn=document.getElementById('btn-avisar-no-encontrado');
+  btn.disabled=true;btn.textContent='Avisando...';
+  google.script.run.withSuccessHandler(function(res){
+    btn.disabled=false;btn.textContent='📣 Avisar que no lo encuentro';
+    if(res.ok){
+      toast('✓ Le avisamos a Bookbuster.');
+      document.getElementById('search-input').value='';
+      filterStock('');
+    } else {
+      toast('Error: '+res.error);
+    }
+  }).withFailureHandler(function(){
+    btn.disabled=false;btn.textContent='📣 Avisar que no lo encuentro';
+    toast('Error al avisar. Intentá de nuevo.');
+  }).registrarEncargo({cafeId:CAFE_ID,cafeName:CAFE_NAME,descripcion:'No lo encuentro en el stock: "'+q+'"',clienteNombre:'',clienteWhatsapp:'',notas:'',canal:'cafe',tipo:'contacto'});
 }
 function abrirFormVenta(){
   descuento=0;tipoPago='transfer_bookbuster';esPersonal=false;
@@ -542,7 +546,7 @@ function volverBusqueda(){
   document.getElementById('btn-confirmar').textContent='Confirmar venta';
   renderStockList(stockData);
 }
-function resetVenta(){volverBusqueda();document.getElementById('manual-titulo').value='';document.getElementById('manual-autor').value='';}
+function resetVenta(){volverBusqueda();}
 function submitEncargo(){
   const desc=document.getElementById('enc-desc').value.trim();
   const cliente=document.getElementById('enc-cliente').value.trim();
