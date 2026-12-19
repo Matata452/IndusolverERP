@@ -282,7 +282,8 @@ function registrarEncargo(payload) {
       etiquetaMensaje + payload.descripcion + '\n' +
       (payload.clienteNombre   ? '👤 Nombre: '   + payload.clienteNombre   + '\n' : '') +
       (payload.clienteWhatsapp ? '📱 WhatsApp: ' + payload.clienteWhatsapp + '\n' : '') +
-      (payload.notas ? '📝 Notas: ' + payload.notas : '')
+      (payload.notas ? '📝 Notas: ' + payload.notas + '\n' : '') +
+      (tipo === 'compra' ? '🕐 Tu pedido ya se está preparando, en breve te avisamos la fecha estimada de entrega en el café.' : '')
     );
 
 
@@ -745,7 +746,8 @@ function crearEncargoDirecto(payload) {
       (payload.notas ? '📝 Notas: ' + payload.notas + '\n' : '') +
       (prepago
         ? '💰 Ya está pago — $' + monto
-        : '💰 Se paga en el café al momento de retirar — sin comisión (encargo directo de Bookbuster)')
+        : '💰 Se paga en el café al momento de retirar — sin comisión (encargo directo de Bookbuster)') + '\n' +
+      '🕐 Tu pedido ya se está preparando, en breve te avisamos la fecha estimada de entrega en el café.'
     );
 
     return { ok: true, id };
