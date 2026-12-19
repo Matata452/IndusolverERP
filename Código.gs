@@ -222,7 +222,12 @@ function registrarVenta(payload) {
       (payload.tipoVenta === 'personal'
         ? '🏷️ Precio empleados — sin comisión, transferido completo a Bookbuster'
         : '💳 Pago: ' + (payload.tipoPago === 'transfer_bookbuster' ? 'Transferencia a Bookbuster' : (payload.modalidad === 'firme' ? 'Cobró el café — libro firme (sin transferencia pendiente)' : 'Cobró el café — te transfiere el neto')) + '\n' +
-          '📊 Comisión café: $' + comisionMonto + ' (' + comisionPct + '%)') +
+          '📊 Comisión café: $' + comisionMonto + ' (' + comisionPct + '%)' +
+          (deudaAplica
+            ? '\n📌 Próximo paso: Tenés que transferirle a Bookbuster $' + deudaMonto
+            : (payload.tipoPago === 'transfer_bookbuster'
+                ? '\n📌 Próximo paso: Bookbuster les va a transferir $' + comisionMonto
+                : ''))) +
       (esDonacion
         ? '\n🎁 Donante: ' + (donante && donante.donante_nombre ? donante.donante_nombre : '(sin datos)') +
           (donante && donante.donante_telefono ? ' · ' + donante.donante_telefono : '') +
