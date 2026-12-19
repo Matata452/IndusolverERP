@@ -790,7 +790,7 @@ function confirmarRecepcion(encargoId) {
       '📚 ' + encargo.descripcion + '\n' +
       '👤 Cliente: ' + encargo.cliente_nombre +
       (encargo.cliente_whatsapp ? '\n📱 WhatsApp: ' + encargo.cliente_whatsapp : '') + '\n' +
-      '✅ Ya podés avisarle que puede pasar a retirarlo.'
+      '✅ Ya podés retirar tu libro en el café.'
     );
     return { ok: true };
   } catch(err) {
