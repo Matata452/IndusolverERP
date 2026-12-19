@@ -438,6 +438,7 @@ function avisarNoEncontrado(){
       toast('✓ Le avisamos a Bookbuster.');
       document.getElementById('search-input').value='';
       filterStock('');
+      alert('Próximo paso: cobrá el libro normalmente, en breve te va a contactar Bookbuster para cargarlo en el sistema.');
     } else {
       toast('Error: '+res.error);
     }
