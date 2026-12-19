@@ -822,7 +822,8 @@ function registrarVentaEncargo(payload) {
           ? '👤 Cliente: ' + encargoPrepago.cliente_nombre +
             (encargoPrepago.cliente_whatsapp ? '\n📱 WhatsApp: ' + encargoPrepago.cliente_whatsapp : '') + '\n'
           : '') +
-        '💰 Ya estaba pago — sin comisión para el café'
+        '💰 Ya estaba pago — sin comisión para el café\n' +
+        '🙏 Gracias por comprar Bookbuster.club'
       );
       return { ok: true };
     }
@@ -891,7 +892,8 @@ function registrarVentaEncargo(payload) {
       '💳 Pago: ' + (payload.tipoPago === 'transfer_bookbuster' ? 'Transferencia a Bookbuster' : 'Cobró el café') + '\n' +
       (esDirecto
         ? '💰 Sin comisión — encargo directo de Bookbuster'
-        : '📊 Comisión: $' + comisionMonto + ' (' + comisionPct + '%)')
+        : '📊 Comisión: $' + comisionMonto + ' (' + comisionPct + '%)') + '\n' +
+      '🙏 Gracias por comprar Bookbuster.club'
     );
     return { ok: true, id, comisionMonto, comisionPct };
   } catch(err) {
