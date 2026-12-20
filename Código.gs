@@ -463,6 +463,32 @@ function setStockUbicacion_(idEjemplar, ubicacion) {
 }
 
 
+// Mueve un ejemplar a otro café (o al depósito, que es un café más):
+// se usa tanto para remito de entrega (depósito → café) como de
+// retiro (café → depósito). ubicacion queda siempre 'en_cafe', ya que
+// el ejemplar sigue disponible, solo cambia dónde.
+function setStockMovimiento_(idEjemplar, nuevoIdCafe, nuevoIdRemito) {
+  const sh      = SS.getSheetByName('Stock');
+  const vals    = sh.getDataRange().getValues();
+  const headers = vals[0].map(h => String(h).trim());
+  const idCol     = headers.indexOf('id_ejemplar');
+  const cafeCol   = headers.indexOf('id_cafe');
+  const ubCol     = headers.indexOf('ubicacion');
+  const remitoCol = headers.indexOf('id_remito');
+  const fechaCol  = headers.indexOf('fecha_ingreso');
+  if (idCol < 0 || cafeCol < 0) return;
+  for (let i = 1; i < vals.length; i++) {
+    if (String(vals[i][idCol]) === String(idEjemplar)) {
+      sh.getRange(i + 1, cafeCol + 1).setValue(nuevoIdCafe);
+      if (ubCol     >= 0) sh.getRange(i + 1, ubCol     + 1).setValue('en_cafe');
+      if (remitoCol >= 0) sh.getRange(i + 1, remitoCol + 1).setValue(nuevoIdRemito);
+      if (fechaCol  >= 0) sh.getRange(i + 1, fechaCol  + 1).setValue(new Date());
+      return;
+    }
+  }
+}
+
+
 function newId_(prefix) {
   return prefix + '-' + Date.now().toString(36).toUpperCase();
 }
@@ -1118,6 +1144,11 @@ function adminBuscarLibro(pin, query) {
 function adminCrearRemitoEntrega(pin, data) {
   requerirPin_(pin);
   return crearRemitoEntrega(data);
+}
+
+function adminCrearRemitoEntregaCafe(pin, data) {
+  requerirPin_(pin);
+  return crearRemitoEntregaCafe(data);
 }
 
 function adminCrearRemitoRetiro(pin, data) {

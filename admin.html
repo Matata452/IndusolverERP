@@ -215,50 +215,17 @@
       </div>
 
       <div id="rm-form">
-        <span class="field-label" style="margin-top:0">Café</span>
+        <span class="field-label" style="margin-top:0" id="rm-cafe-label">Café destino</span>
         <select id="rm-cafe"><option value="">— Seleccioná un café —</option></select>
 
-        <div id="rm-sec-entrega">
-          <span class="field-label">Buscar libro en el Catálogo</span>
-          <div class="search-wrap">
-            <input type="text" id="rm-search" placeholder="Título, autor o ISBN..." oninput="rmFiltrarCatalogo(this.value)" autocomplete="off">
-          </div>
-          <div class="results-list" id="rm-results"><div class="empty-mini">Escribí para buscar</div></div>
-          <button class="btn-link" onclick="rmTogglePanelCatalogo()">+ ¿No está? Agregarlo al Catálogo</button>
-          <div class="panel-sub" id="rm-panel-catalogo">
-            <h4>Agregar libro al Catálogo</h4>
-            <div class="form-grid">
-              <div class="full"><span class="field-label">Título *</span><input type="text" id="rm-cat-titulo"></div>
-              <div><span class="field-label">Autor *</span><input type="text" id="rm-cat-autor"></div>
-              <div><span class="field-label">ISBN</span><input type="text" id="rm-cat-isbn"></div>
-              <div><span class="field-label">Editorial</span><input type="text" id="rm-cat-editorial"></div>
-              <div><span class="field-label">Género *</span><select id="rm-cat-genero"></select></div>
-              <div class="full"><span class="field-label">Por qué leerlo (opcional)</span><textarea id="rm-cat-resumen"></textarea></div>
-            </div>
-            <button class="btn-full primary" style="margin-top:10px" onclick="rmGuardarEnCatalogo()">Guardar en Catálogo</button>
-          </div>
-
-          <div class="panel-sub" id="rm-panel-donante">
-            <h4>🎁 Datos del donante</h4>
-            <span class="field-label" style="margin-top:0">Nombre *</span>
-            <input type="text" id="rm-donante-nombre">
-            <span class="field-label">Teléfono</span>
-            <input type="text" id="rm-donante-telefono">
-            <div style="font-size:.72rem;color:var(--muted);margin-top:6px">Se aplica a los libros marcados como "Donación".</div>
-          </div>
-
-          <div class="counter" id="rm-counter-entrega">0 libros</div>
-          <div id="rm-items-list"><div class="empty-mini">Todavía no agregaste libros</div></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 2px">
+          <div class="field-label" style="margin:0" id="rm-stock-heading">Stock disponible en el Depósito Central</div>
+          <span class="counter" id="rm-counter-stock" style="margin:0">0 seleccionados</span>
         </div>
-
-        <div id="rm-sec-retiro" style="display:none">
-          <span class="field-label">Buscar en el stock del café</span>
-          <div class="search-wrap">
-            <input type="text" id="rm-search-retiro" placeholder="Título, autor o ISBN..." oninput="rmFiltrarStockRetiro(this.value)" autocomplete="off">
-          </div>
-          <div class="counter" id="rm-counter-retiro">0 seleccionados</div>
-          <div class="stock-list" id="rm-stock-list"><div class="empty-mini">Seleccioná un café para ver el stock</div></div>
+        <div class="search-wrap">
+          <input type="text" id="rm-search-stock" placeholder="Título, autor o ISBN..." oninput="rmFiltrarStock(this.value)" autocomplete="off">
         </div>
+        <div class="stock-list" id="rm-stock-list"><div class="empty-mini">Cargando...</div></div>
 
         <span class="field-label">Notas (opcional)</span>
         <textarea id="rm-notas" placeholder="Cualquier observación..."></textarea>
@@ -567,13 +534,15 @@ function x(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').r
 function fDate(d){ if(!d) return ''; const dt = d instanceof Date ? d : new Date(d); if (isNaN(dt)) return ''; return dt.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'}); }
 
 // ── Remitos ─────────────────────────────────────────────────────
+// Entrega: mueve ejemplares del Depósito Central al café elegido.
+// Retiro: mueve ejemplares del café elegido de vuelta al depósito.
+// Las dos listas son la misma UI (stock con checkbox), solo cambia
+// de dónde sale la lista y a dónde van los libros al confirmar.
 let rmModo = 'entrega';
 let rmCafes = [];
-let rmCatalogo = [];
-let rmCatalogoResults = [];
-let rmItems = [];
+let rmDepositoInfo = null;
 let rmStock = [];
-let rmSelectedRetiro = new Set();
+let rmSelected = new Set();
 let rmCafeSelec = null;
 let rmInicializado = false;
 let rmPdfUrl = '';
@@ -582,9 +551,6 @@ let rmPdfTitulo = '';
 function rmInit(){
   if (rmInicializado) return;
   rmInicializado = true;
-
-  const generoSel = document.getElementById('rm-cat-genero');
-  generoSel.innerHTML = '<option value="">— Elegí —</option>' + GENEROS.map(g => `<option>${x(g)}</option>`).join('');
 
   adminCall('adminGetCafesLista', [], function(cafes){
     rmCafes = cafes || [];
@@ -596,7 +562,14 @@ function rmInit(){
     });
   });
 
-  adminCall('adminGetCatalogo', [], function(data){ rmCatalogo = data || []; });
+  adminCall('adminGetDepositoInfo', [], function(info){
+    if (info && info.ok){
+      rmDepositoInfo = { id: info.id, nombre: info.nombre };
+      if (rmModo === 'entrega') rmCargarStock(rmDepositoInfo.id);
+    } else {
+      document.getElementById('rm-stock-list').innerHTML = '<div class="empty-mini">' + ((info && info.error) || 'No se pudo cargar el Depósito Central.') + '</div>';
+    }
+  });
 
   document.getElementById('rm-cafe').addEventListener('change', rmOnCafeChange);
 }
@@ -605,8 +578,21 @@ function remitoSetModo(modo){
   rmModo = modo;
   document.getElementById('rm-tab-entrega').classList.toggle('on', modo === 'entrega');
   document.getElementById('rm-tab-retiro').classList.toggle('on', modo === 'retiro');
-  document.getElementById('rm-sec-entrega').style.display = modo === 'entrega' ? '' : 'none';
-  document.getElementById('rm-sec-retiro').style.display  = modo === 'retiro'  ? '' : 'none';
+  document.getElementById('rm-cafe-label').textContent = modo === 'entrega' ? 'Café destino' : 'Café';
+  document.getElementById('rm-stock-heading').textContent = modo === 'entrega'
+    ? 'Stock disponible en el Depósito Central'
+    : 'Stock actual del café';
+  rmSelected = new Set();
+  document.getElementById('rm-search-stock').value = '';
+  if (modo === 'entrega'){
+    if (rmDepositoInfo) rmCargarStock(rmDepositoInfo.id);
+  } else if (rmCafeSelec){
+    rmCargarStock(rmCafeSelec.id);
+  } else {
+    rmStock = [];
+    document.getElementById('rm-stock-list').innerHTML = '<div class="empty-mini">Seleccioná un café para ver el stock</div>';
+    rmActualizarContadorStock();
+  }
   rmActualizarBtn();
 }
 
@@ -616,126 +602,39 @@ function rmOnCafeChange(){
   if (!sel.value){ rmCafeSelec = null; rmActualizarBtn(); return; }
   rmCafeSelec = { id: sel.value, nombre: opt.textContent };
   rmActualizarBtn();
-  if (rmModo === 'retiro') rmCargarStockRetiro(sel.value);
+  if (rmModo === 'retiro') rmCargarStock(sel.value);
 }
 
-function rmFiltrarCatalogo(q){
-  const el = document.getElementById('rm-results');
-  if (!q.trim()){ el.innerHTML = '<div class="empty-mini">Escribí para buscar</div>'; return; }
-  const s = q.toLowerCase();
-  const res = rmCatalogo.filter(b =>
-    (b.titulo || '').toLowerCase().includes(s) ||
-    (b.autor  || '').toLowerCase().includes(s) ||
-    String(b.isbn || '').includes(s)
-  );
-  if (!res.length){ el.innerHTML = '<div class="empty-mini">No encontrado. Usá "Agregarlo al Catálogo" abajo.</div>'; return; }
-  rmCatalogoResults = res.slice(0, 20);
-  el.innerHTML = rmCatalogoResults.map((b, i) => `
-    <div class="result-item">
-      <div class="result-info">
-        <div class="result-title">${x(b.titulo)}</div>
-        <div class="result-sub">${x(b.autor)}${b.genero ? ' · ' + x(b.genero) : ''}</div>
-      </div>
-      <button class="btn-add-book" onclick="rmAgregarLibro(${i})">+ Agregar</button>
-    </div>`).join('');
-}
-
-function rmAgregarLibro(i){
-  const libro = rmCatalogoResults[i];
-  rmItems.push({
-    isbn: libro.isbn || '', titulo: libro.titulo || '', autor: libro.autor || '',
-    editorial: libro.editorial || '', genero: libro.genero || '',
-    modalidad: 'consignacion', costo_firme: ''
-  });
-  rmRenderItems();
-  rmActualizarBtn();
-  document.getElementById('rm-search').value = '';
-  document.getElementById('rm-results').innerHTML = '<div class="empty-mini">Escribí para buscar</div>';
-}
-
-function rmRenderItems(){
-  const wrap = document.getElementById('rm-items-list');
-  document.getElementById('rm-counter-entrega').textContent = rmItems.length + ' libro' + (rmItems.length !== 1 ? 's' : '');
-  if (!rmItems.length){ wrap.innerHTML = '<div class="empty-mini">Todavía no agregaste libros</div>'; return; }
-  wrap.innerHTML = rmItems.map((it, i) => `
-    <div class="item-card">
-      <div class="top">
-        <div>
-          <div class="tit">${x(it.titulo)}</div>
-          <div class="sub">${x(it.autor)}</div>
-        </div>
-        <button class="btn-remove" onclick="rmQuitarItem(${i})">✕</button>
-      </div>
-      <select onchange="rmSetModalidad(${i}, this.value)">
-        <option value="consignacion" ${it.modalidad==='consignacion'?'selected':''}>Consignación</option>
-        <option value="firme" ${it.modalidad==='firme'?'selected':''}>Firme</option>
-        <option value="donacion" ${it.modalidad==='donacion'?'selected':''}>Donación</option>
-      </select>
-      ${it.modalidad === 'firme' ? `<input type="number" placeholder="$ costo firme" value="${x(it.costo_firme)}" min="0" onchange="rmSetCosto(${i}, this.value)">` : ''}
-    </div>`).join('');
-}
-
-function rmSetModalidad(i, val){ rmItems[i].modalidad = val; rmItems[i].costo_firme = ''; rmRenderItems(); rmActualizarPanelDonante(); }
-function rmSetCosto(i, val){ rmItems[i].costo_firme = val; }
-function rmQuitarItem(i){ rmItems.splice(i, 1); rmRenderItems(); rmActualizarBtn(); rmActualizarPanelDonante(); }
-function rmHayDonacion(){ return rmItems.some(it => it.modalidad === 'donacion'); }
-function rmActualizarPanelDonante(){ document.getElementById('rm-panel-donante').classList.toggle('show', rmHayDonacion()); }
-
-function rmTogglePanelCatalogo(){
-  const p = document.getElementById('rm-panel-catalogo');
-  const q = document.getElementById('rm-search').value.trim();
-  p.classList.toggle('show');
-  if (p.classList.contains('show') && q) document.getElementById('rm-cat-titulo').value = q;
-}
-
-function rmGuardarEnCatalogo(){
-  const titulo    = document.getElementById('rm-cat-titulo').value.trim();
-  const autor     = document.getElementById('rm-cat-autor').value.trim();
-  const isbn      = document.getElementById('rm-cat-isbn').value.trim();
-  const editorial = document.getElementById('rm-cat-editorial').value.trim();
-  const genero    = document.getElementById('rm-cat-genero').value;
-  const resumen   = document.getElementById('rm-cat-resumen').value.trim();
-  if (!titulo || !autor || !genero){ rmShowErr('Completá título, autor y género.'); return; }
-
-  adminCall('adminAgregarLibroAlCatalogo', [{ titulo, autor, isbn, editorial, genero, resumen }], function(res){
-    if (!res.ok){ rmShowErr(res.error); return; }
-    rmCatalogo.push(res.libro);
-    document.getElementById('rm-panel-catalogo').classList.remove('show');
-    ['rm-cat-titulo','rm-cat-autor','rm-cat-isbn','rm-cat-editorial','rm-cat-resumen'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('rm-cat-genero').value = '';
-  }, function(){ rmShowErr('Error al guardar. Intentá de nuevo.'); });
-}
-
-function rmCargarStockRetiro(cafeId){
+function rmCargarStock(cafeId){
   const el = document.getElementById('rm-stock-list');
   el.innerHTML = '<div class="empty-mini">Cargando...</div>';
-  rmSelectedRetiro = new Set();
-  document.getElementById('rm-search-retiro').value = '';
+  rmSelected = new Set();
+  document.getElementById('rm-search-stock').value = '';
   adminCall('adminGetStockParaRetiro', [cafeId], function(data){
     rmStock = data || [];
-    rmRenderStockRetiro(rmStock);
-    rmActualizarContadorRetiro();
+    rmRenderStock(rmStock);
+    rmActualizarContadorStock();
   }, function(){ el.innerHTML = '<div class="empty-mini">Error al cargar el stock.</div>'; });
 }
 
-function rmFiltrarStockRetiro(q){
+function rmFiltrarStock(q){
   q = (q || '').trim().toLowerCase();
-  if (!q){ rmRenderStockRetiro(rmStock); return; }
+  if (!q){ rmRenderStock(rmStock); return; }
   const filtrado = rmStock.filter(b =>
     (b.titulo || '').toLowerCase().includes(q) ||
     (b.autor  || '').toLowerCase().includes(q) ||
     String(b.isbn || '').includes(q)
   );
-  rmRenderStockRetiro(filtrado);
+  rmRenderStock(filtrado);
 }
 
-function rmRenderStockRetiro(lista){
+function rmRenderStock(lista){
   const el = document.getElementById('rm-stock-list');
-  if (!rmStock.length){ el.innerHTML = '<div class="empty-mini">No hay libros en este café.</div>'; return; }
+  if (!rmStock.length){ el.innerHTML = '<div class="empty-mini">' + (rmModo === 'entrega' ? 'No hay libros en el depósito.' : 'No hay libros en este café.') + '</div>'; return; }
   if (!lista.length){ el.innerHTML = '<div class="empty-mini">No encontramos ese libro.</div>'; return; }
   el.innerHTML = lista.map(b => `
     <div class="stock-item">
-      <input type="checkbox" data-id="${x(b.id_ejemplar)}" onchange="rmToggleRetiro(this)" ${rmSelectedRetiro.has(b.id_ejemplar) ? 'checked' : ''}>
+      <input type="checkbox" data-id="${x(b.id_ejemplar)}" onchange="rmToggleSelect(this)" ${rmSelected.has(b.id_ejemplar) ? 'checked' : ''}>
       <div class="stock-info">
         <div class="stock-title">${x(b.titulo)}</div>
         <div class="stock-sub">${x(b.autor)}${b.isbn ? ' · ISBN ' + x(b.isbn) : ''}</div>
@@ -746,22 +645,22 @@ function rmRenderStockRetiro(lista){
     </div>`).join('');
 }
 
-function rmToggleRetiro(chk){
-  if (chk.checked) rmSelectedRetiro.add(chk.dataset.id);
-  else rmSelectedRetiro.delete(chk.dataset.id);
-  rmActualizarContadorRetiro();
+function rmToggleSelect(chk){
+  if (chk.checked) rmSelected.add(chk.dataset.id);
+  else rmSelected.delete(chk.dataset.id);
+  rmActualizarContadorStock();
 }
 
-function rmActualizarContadorRetiro(){
-  const n = rmSelectedRetiro.size;
-  document.getElementById('rm-counter-retiro').textContent = n + ' seleccionado' + (n !== 1 ? 's' : '');
+function rmActualizarContadorStock(){
+  const n = rmSelected.size;
+  document.getElementById('rm-counter-stock').textContent = n + ' seleccionado' + (n !== 1 ? 's' : '');
   rmActualizarBtn();
 }
 
 function rmActualizarBtn(){
   const btn = document.getElementById('rm-btn-crear');
   if (!rmCafeSelec){ btn.disabled = true; return; }
-  btn.disabled = rmModo === 'entrega' ? rmItems.length === 0 : rmSelectedRetiro.size === 0;
+  btn.disabled = rmSelected.size === 0;
 }
 
 function rmCrearRemito(){
@@ -770,20 +669,14 @@ function rmCrearRemito(){
   const btn = document.getElementById('rm-btn-crear');
   document.getElementById('rm-err').style.display = 'none';
 
+  const items = rmStock.filter(b => rmSelected.has(b.id_ejemplar));
+  btn.disabled = true; btn.textContent = '⏳ Creando...';
+
   if (rmModo === 'entrega'){
-    let donanteNombre = '', donanteTelefono = '';
-    if (rmHayDonacion()){
-      donanteNombre   = document.getElementById('rm-donante-nombre').value.trim();
-      donanteTelefono = document.getElementById('rm-donante-telefono').value.trim();
-      if (!donanteNombre){ rmShowErr('Ingresá el nombre del donante — hay libros marcados como Donación.'); return; }
-    }
-    btn.disabled = true; btn.textContent = '⏳ Creando...';
-    adminCall('adminCrearRemitoEntrega', [{
-      cafeId: rmCafeSelec.id, cafeName: rmCafeSelec.nombre, items: rmItems, notas, donanteNombre, donanteTelefono
+    adminCall('adminCrearRemitoEntregaCafe', [{
+      cafeId: rmCafeSelec.id, cafeName: rmCafeSelec.nombre, items, notas
     }], rmOnCreado, rmOnError);
   } else {
-    const items = rmStock.filter(b => rmSelectedRetiro.has(b.id_ejemplar));
-    btn.disabled = true; btn.textContent = '⏳ Creando...';
     adminCall('adminCrearRemitoRetiro', [{
       cafeId: rmCafeSelec.id, cafeName: rmCafeSelec.nombre, items, notas
     }], rmOnCreado, rmOnError);
@@ -819,17 +712,10 @@ function rmCompartir(){
 }
 
 function rmReset(){
-  rmItems = []; rmStock = []; rmSelectedRetiro = new Set(); rmCafeSelec = null;
+  rmSelected = new Set(); rmCafeSelec = null;
   document.getElementById('rm-cafe').value = '';
   document.getElementById('rm-notas').value = '';
-  document.getElementById('rm-search').value = '';
-  document.getElementById('rm-search-retiro').value = '';
-  document.getElementById('rm-panel-donante').classList.remove('show');
-  document.getElementById('rm-donante-nombre').value = '';
-  document.getElementById('rm-donante-telefono').value = '';
-  rmRenderItems();
-  document.getElementById('rm-stock-list').innerHTML = '<div class="empty-mini">Seleccioná un café para ver el stock</div>';
-  document.getElementById('rm-counter-retiro').textContent = '0 seleccionados';
+  document.getElementById('rm-search-stock').value = '';
   const btn = document.getElementById('rm-btn-crear');
   btn.disabled = true; btn.textContent = '📄 Crear remito';
   document.getElementById('rm-success').style.display = 'none';

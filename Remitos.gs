@@ -211,12 +211,58 @@ function crearRemitoEntrega(data) {
 }
 
 
+// Remito de entrega A UN CAFÉ: mueve ejemplares que ya están en el
+// Depósito Central hacia ese café (no crea stock nuevo). Para
+// ingreso voluminoso al depósito seguí usando crearRemitoEntrega.
+function crearRemitoEntregaCafe(data) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'Sistema ocupado.' };
+  try {
+    const id    = newId_('REM');
+    const fecha = new Date();
+
+
+    appendRow_('Remitos', {
+      id, fecha,
+      id_cafe: data.cafeId,
+      cafe:    data.cafeName,
+      tipo:    'entrega',
+      estado:  'pendiente',
+      pdf_url: '',
+      notas:   data.notas || ''
+    });
+
+
+    for (const item of data.items) {
+      setStockMovimiento_(item.id_ejemplar, data.cafeId, id);
+    }
+
+
+    const pdfUrl = generarPdf_(id, fecha, data.cafeName, data.items, 'entrega', data.notas || '');
+    actualizarPdfRemito_(id, pdfUrl);
+
+
+    return { ok: true, id, pdfUrl };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+// Remito de retiro DE UN CAFÉ: los ejemplares vuelven al Depósito
+// Central (quedan disponibles para entregárselos a otro café), en
+// vez de marcarse como 'retirado'.
 function crearRemitoRetiro(data) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, error: 'Sistema ocupado.' };
   try {
     const id    = newId_('RET');
     const fecha = new Date();
+
+    const deposito = getDepositoCafe_();
+    if (!deposito) return { ok: false, error: 'Depósito Central no configurado. Correr migrarDepositoCentral() una vez desde el editor de Apps Script.' };
 
 
     appendRow_('Remitos', {
@@ -231,7 +277,7 @@ function crearRemitoRetiro(data) {
 
 
     for (const item of data.items) {
-      setStockUbicacion_(item.id_ejemplar, 'retirado');
+      setStockMovimiento_(item.id_ejemplar, deposito.id, id);
     }
 
 
