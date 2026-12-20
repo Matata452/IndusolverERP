@@ -391,6 +391,39 @@ function getCafeBySlug_(slug) {
 }
 
 
+// ── Depósito Central ────────────────────────────────────────────
+// Se modela como un café más (misma fila en Cafés, mismo id_cafe en
+// Stock) para reutilizar toda la lógica existente sin tocarla. Se
+// identifica por este slug fijo, nunca por un id hardcodeado, así que
+// la fila se crea como cualquier otro café (ver migrarDepositoCentral).
+// getCafesLista() lo excluye siempre — no debe aparecer en ningún
+// desplegable de "elegí un café".
+const DEPOSITO_SLUG = 'deposito-central';
+
+function getDepositoCafe_() {
+  return getCafeBySlug_(DEPOSITO_SLUG);
+}
+
+// ── Migración segura: crea el café especial "Depósito Central" si
+// todavía no existe. Correr UNA sola vez desde el editor de Apps
+// Script. No borra ningún dato existente.
+function migrarDepositoCentral() {
+  const ui = SpreadsheetApp.getUi();
+  const existente = getDepositoCafe_();
+  if (existente) {
+    ui.alert('✅ Ya existe', 'El Depósito Central ya está configurado (café "' + existente.nombre + '", id ' + existente.id + ').', ui.ButtonSet.OK);
+    return;
+  }
+  appendRow_('Cafés', {
+    id:     999,
+    nombre: 'Depósito Central',
+    slug:   DEPOSITO_SLUG,
+    activo: 'TRUE'
+  });
+  ui.alert('✅ Listo', 'Se agregó "Depósito Central" como café especial (id 999) en la pestaña Cafés. No se borró ningún dato existente.', ui.ButtonSet.OK);
+}
+
+
 function getRows_(sheetName) {
   const sh = SS.getSheetByName(sheetName);
   if (!sh) return [];

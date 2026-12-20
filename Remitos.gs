@@ -25,7 +25,7 @@ function abrirRemitoRetiro() {
 
 function getCafesLista() {
   return getRows_('Cafés')
-    .filter(r => String(r.activo).toLowerCase() === 'true')
+    .filter(r => String(r.activo).toLowerCase() === 'true' && String(r.slug).toLowerCase() !== DEPOSITO_SLUG)
     .map(r => ({ id: String(r.id), nombre: String(r.nombre) }));
 }
 
