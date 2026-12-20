@@ -25,6 +25,7 @@ function onOpen() {
     .createMenu('📚 Bookbuster')
     .addItem('📦 Nuevo remito de entrega', 'abrirRemitoEntrega')
     .addItem('🔙 Nuevo remito de retiro',  'abrirRemitoRetiro')
+    .addItem('📥 Ingreso voluminoso al depósito', 'abrirIngresoDeposito')
     .addItem('📩 Gestionar encargo',        'abrirGestionarEncargo')
     .addItem('📊 Generar Reporte Mensual',  'abrirReporteMensual')
     .addItem('💰 Deudas de café',           'abrirDeudasCafe')
@@ -1091,9 +1092,7 @@ function adminGetCafesLista(pin) {
 
 function adminGetDepositoInfo(pin) {
   requerirPin_(pin);
-  const deposito = getDepositoCafe_();
-  if (!deposito) return { ok: false, error: 'Depósito Central no configurado. Correr migrarDepositoCentral() una vez.' };
-  return { ok: true, id: String(deposito.id), nombre: String(deposito.nombre) };
+  return getDepositoInfo();
 }
 
 function adminGetCatalogo(pin) {

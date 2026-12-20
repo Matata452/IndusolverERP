@@ -23,6 +23,22 @@ function abrirRemitoRetiro() {
 }
 
 
+function abrirIngresoDeposito() {
+  const tmpl = HtmlService.createTemplateFromFile('ingreso-deposito');
+  SpreadsheetApp.getUi().showModalDialog(
+    tmpl.evaluate().setWidth(700).setHeight(640),
+    '📥 Ingreso voluminoso al depósito'
+  );
+}
+
+
+function getDepositoInfo() {
+  const deposito = getDepositoCafe_();
+  if (!deposito) return { ok: false, error: 'Depósito Central no configurado. Correr migrarDepositoCentral() una vez desde el editor de Apps Script.' };
+  return { ok: true, id: String(deposito.id), nombre: String(deposito.nombre) };
+}
+
+
 function getCafesLista() {
   return getRows_('Cafés')
     .filter(r => String(r.activo).toLowerCase() === 'true' && String(r.slug).toLowerCase() !== DEPOSITO_SLUG)
