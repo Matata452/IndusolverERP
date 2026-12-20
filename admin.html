@@ -446,6 +446,14 @@
         <button class="btn-full ghost" onclick="dpReset()">Registrar otro ingreso</button>
       </div>
     </div>
+    <div class="seccion" id="sec-buscar">
+      <span class="field-label" style="margin-top:0">Buscar libro en todos los cafés y el depósito</span>
+      <div class="search-wrap">
+        <input type="text" id="bk-search" placeholder="Título, autor o ISBN..." oninput="bkBuscar(this.value)" autocomplete="off">
+      </div>
+      <div class="counter" id="bk-counter"></div>
+      <div id="bk-results"><div class="empty-mini">Escribí para buscar</div></div>
+    </div>
   </main>
 
   <nav class="bottom-nav">
@@ -463,6 +471,9 @@
     </button>
     <button data-sec="deposito" data-titulo="📥 Depósito" onclick="irA('deposito', this)">
       <span class="ico">📥</span>Depósito
+    </button>
+    <button data-sec="buscar" data-titulo="🔎 Buscar libro" onclick="irA('buscar', this)">
+      <span class="ico">🔎</span>Buscar
     </button>
   </nav>
 </div>
@@ -532,6 +543,7 @@ function irA(sec, btn){
   if (sec === 'deudas')    ddInit();
   if (sec === 'dashboard') dbInit();
   if (sec === 'deposito')  dpInit();
+  if (sec === 'buscar')    bkInit();
 }
 
 // Helper para las pantallas que vienen (remitos, encargos, deudas,
@@ -1519,6 +1531,82 @@ function dpShowErr(msg){
   const el = document.getElementById('dp-err');
   el.textContent = msg; el.style.display = '';
   setTimeout(() => el.style.display = 'none', 4000);
+}
+
+// ── Buscar libro (todos los cafés + depósito) ─────────────────────
+let bkInicializado = false;
+let bkTimer = null;
+
+function bkInit(){
+  if (bkInicializado) return;
+  bkInicializado = true;
+}
+
+function bkBuscar(q){
+  clearTimeout(bkTimer);
+  q = (q || '').trim();
+  if (q.length < 2){
+    document.getElementById('bk-counter').textContent = '';
+    document.getElementById('bk-results').innerHTML = '<div class="empty-mini">Escribí al menos 2 letras para buscar</div>';
+    return;
+  }
+  bkTimer = setTimeout(function(){ bkEjecutar(q); }, 350);
+}
+
+function bkEjecutar(q){
+  document.getElementById('bk-results').innerHTML = '<div class="empty-mini">Buscando...</div>';
+  adminCall('adminBuscarLibro', [q], function(data){
+    bkRenderResultados(data || []);
+  }, function(){ document.getElementById('bk-results').innerHTML = '<div class="empty-mini">Error al buscar.</div>'; });
+}
+
+function bkAgruparPorTitulo(items){
+  const map = {}, orden = [];
+  items.forEach(it => {
+    const key = it.titulo + '‖' + it.autor;
+    if (!map[key]) { map[key] = { titulo: it.titulo, autor: it.autor, items: [] }; orden.push(key); }
+    map[key].items.push(it);
+  });
+  return orden.map(k => map[k]);
+}
+
+function bkAgruparPorUbicacion(items){
+  const map = {}, orden = [];
+  items.forEach(it => {
+    const key = it.cafeId + '‖' + it.modalidad;
+    if (!map[key]) { map[key] = { cafeNombre: it.cafeNombre, esDeposito: it.esDeposito, modalidad: it.modalidad, cantidad: 0 }; orden.push(key); }
+    map[key].cantidad++;
+  });
+  return orden.map(k => map[k]);
+}
+
+function bkRenderResultados(items){
+  const el = document.getElementById('bk-results');
+  if (!items.length){
+    document.getElementById('bk-counter').textContent = '';
+    el.innerHTML = '<div class="empty-mini">No encontramos ese libro disponible en ningún café ni en el depósito.</div>';
+    return;
+  }
+  const grupos = bkAgruparPorTitulo(items);
+  document.getElementById('bk-counter').textContent = grupos.length + ' título' + (grupos.length !== 1 ? 's' : '') + ' encontrado' + (grupos.length !== 1 ? 's' : '');
+  el.innerHTML = grupos.map(g => {
+    const ubicaciones = bkAgruparPorUbicacion(g.items);
+    return `
+    <div class="item-card">
+      <div class="tit">${x(g.titulo)}</div>
+      <div class="sub">${x(g.autor)}</div>
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px">
+        ${ubicaciones.map(u => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span style="font-size:.82rem;${u.esDeposito ? 'font-weight:700;color:var(--accent)' : ''}">${u.esDeposito ? '📥 ' : ''}${x(u.cafeNombre)}</span>
+            <span style="display:flex;align-items:center;gap:6px">
+              <span class="badge ${u.modalidad === 'firme' ? 'badge-f' : (u.modalidad === 'donacion' ? 'badge-d' : 'badge-c')}">${u.modalidad === 'firme' ? 'Firme' : (u.modalidad === 'donacion' ? 'Donación' : 'Consig')}</span>
+              <span style="font-size:.78rem;color:var(--muted)">x${u.cantidad}</span>
+            </span>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
 }
 </script>
 </body>

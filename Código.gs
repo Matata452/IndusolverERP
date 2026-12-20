@@ -1110,6 +1110,11 @@ function adminGetStockParaRetiro(pin, cafeId) {
   return getStockParaRetiro(cafeId);
 }
 
+function adminBuscarLibro(pin, query) {
+  requerirPin_(pin);
+  return buscarStockPorLibro(query);
+}
+
 function adminCrearRemitoEntrega(pin, data) {
   requerirPin_(pin);
   return crearRemitoEntrega(data);

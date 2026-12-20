@@ -73,6 +73,45 @@ function getStockParaRetiro(cafeId) {
 }
 
 
+// Busca un libro por título/autor/ISBN en TODO el stock disponible:
+// cada café y también el Depósito Central. A diferencia de
+// getStockParaRetiro (que filtra por un solo café), esta recorre todo
+// Stock, así que el panel admin la usa para el buscador general.
+function buscarStockPorLibro(query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+
+  const cafesPorId = {};
+  getRows_('Cafés').forEach(c => { cafesPorId[String(c.id)] = String(c.nombre); });
+
+  const deposito   = getDepositoCafe_();
+  const depositoId = deposito ? String(deposito.id) : null;
+
+  return getRows_('Stock')
+    .filter(r => String(r.ubicacion) === 'en_cafe')
+    .filter(r =>
+      String(r.titulo || '').toLowerCase().includes(q) ||
+      String(r.autor  || '').toLowerCase().includes(q) ||
+      String(r.isbn   || '').toLowerCase().includes(q)
+    )
+    .map(r => {
+      const cafeId = String(r.id_cafe || '');
+      return {
+        id_ejemplar: String(r.id_ejemplar || ''),
+        titulo:      String(r.titulo      || ''),
+        autor:       String(r.autor       || ''),
+        isbn:        String(r.isbn        || ''),
+        editorial:   String(r.editorial   || ''),
+        modalidad:   String(r.modalidad   || ''),
+        costo_firme: String(r.costo_firme || ''),
+        cafeId:      cafeId,
+        cafeNombre:  cafesPorId[cafeId] || '(café desconocido)',
+        esDeposito:  depositoId !== null && cafeId === depositoId
+      };
+    });
+}
+
+
 function agregarLibroAlCatalogo(libro) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return { ok: false, error: 'Sistema ocupado.' };
