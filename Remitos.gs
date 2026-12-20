@@ -121,22 +121,25 @@ function crearRemitoEntrega(data) {
 
     for (const item of data.items) {
       const esDonacion = String(item.modalidad || '') === 'donacion';
-      appendRow_('Stock', {
-        id_ejemplar:   newId_('EJ'),
-        isbn:          String(item.isbn       || ''),
-        titulo:        String(item.titulo     || ''),
-        autor:         String(item.autor      || ''),
-        editorial:     String(item.editorial  || ''),
-        genero:        String(item.genero     || ''),
-        id_cafe:       data.cafeId,
-        modalidad:     String(item.modalidad  || 'consignacion'),
-        costo_firme:   String(item.costo_firme|| ''),
-        ubicacion:     'en_cafe',
-        fecha_ingreso: fecha,
-        id_remito:     id,
-        donante_nombre:   esDonacion ? donanteNombre   : '',
-        donante_telefono: esDonacion ? donanteTelefono : ''
-      });
+      const cantidad    = parseInt(item.cantidad, 10) || 1;
+      for (let n = 0; n < cantidad; n++) {
+        appendRow_('Stock', {
+          id_ejemplar:   newId_('EJ'),
+          isbn:          String(item.isbn       || ''),
+          titulo:        String(item.titulo     || ''),
+          autor:         String(item.autor      || ''),
+          editorial:     String(item.editorial  || ''),
+          genero:        String(item.genero     || ''),
+          id_cafe:       data.cafeId,
+          modalidad:     String(item.modalidad  || 'consignacion'),
+          costo_firme:   String(item.costo_firme|| ''),
+          ubicacion:     'en_cafe',
+          fecha_ingreso: fecha,
+          id_remito:     id,
+          donante_nombre:   esDonacion ? donanteNombre   : '',
+          donante_telefono: esDonacion ? donanteTelefono : ''
+        });
+      }
     }
 
 
@@ -210,7 +213,11 @@ function generarPdf_(id, fecha, cafeName, items, tipo, notas) {
     .editAsText().setFontSize(10).setBold(false);
 
 
-  const meta = body.appendParagraph('Café: ' + cafeName + '     Fecha: ' + fechaStr + '     Libros: ' + items.length);
+  const totalEjemplares = items.reduce((sum, item) => sum + (parseInt(item.cantidad, 10) || 1), 0);
+  const metaLibros = totalEjemplares !== items.length
+    ? items.length + ' títulos (' + totalEjemplares + ' ejemplares)'
+    : String(items.length);
+  const meta = body.appendParagraph('Café: ' + cafeName + '     Fecha: ' + fechaStr + '     Libros: ' + metaLibros);
   meta.setAlignment(DocumentApp.HorizontalAlignment.CENTER)
       .editAsText().setFontSize(9);
 
@@ -218,13 +225,18 @@ function generarPdf_(id, fecha, cafeName, items, tipo, notas) {
   body.appendParagraph('');
 
 
-  const colHeaders = ['#', 'Título', 'Autor', 'ISBN', 'Modalidad'];
+  const mostrarCantidad = items.some(item => (parseInt(item.cantidad, 10) || 1) > 1);
+  const colHeaders = mostrarCantidad
+    ? ['#', 'Título', 'Autor', 'ISBN', 'Modalidad', 'Cantidad']
+    : ['#', 'Título', 'Autor', 'ISBN', 'Modalidad'];
 
 
   const tableData = [colHeaders];
   items.forEach((item, i) => {
     const mod = item.modalidad === 'firme' ? 'Firme' : (item.modalidad === 'donacion' ? 'Donación' : 'Consignación');
-    tableData.push([String(i + 1), item.titulo || '', item.autor || '', item.isbn || '-', mod]);
+    const fila = [String(i + 1), item.titulo || '', item.autor || '', item.isbn || '-', mod];
+    if (mostrarCantidad) fila.push(String(parseInt(item.cantidad, 10) || 1));
+    tableData.push(fila);
   });
 
 

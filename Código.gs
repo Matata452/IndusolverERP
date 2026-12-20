@@ -1089,6 +1089,13 @@ function adminGetCafesLista(pin) {
   return getCafesLista();
 }
 
+function adminGetDepositoInfo(pin) {
+  requerirPin_(pin);
+  const deposito = getDepositoCafe_();
+  if (!deposito) return { ok: false, error: 'Depósito Central no configurado. Correr migrarDepositoCentral() una vez.' };
+  return { ok: true, id: String(deposito.id), nombre: String(deposito.nombre) };
+}
+
 function adminGetCatalogo(pin) {
   requerirPin_(pin);
   return getCatalogo();
