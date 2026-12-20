@@ -185,6 +185,9 @@
   .db-legend .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;}
   .db-legend .dot.cafe{background:#8B4513;}
   .db-legend .dot.directo{background:#C7A97B;}
+
+  /* ── Depósito (ingreso voluminoso) ────────────────────────────── */
+  .deposito-banner{background:#FFF8F5;border:1.5px solid #E8C99A;border-radius:9px;padding:10px 12px;margin-bottom:10px;font-size:.84rem;color:var(--accent);font-weight:600;}
 </style>
 </head>
 <body>
@@ -392,6 +395,57 @@
     <div class="seccion" id="sec-dashboard">
       <div id="db-list"><div class="empty-mini">Cargando...</div></div>
     </div>
+    <div class="seccion" id="sec-deposito">
+      <div id="dp-form">
+        <div class="deposito-banner">📥 Este ingreso suma stock al <span id="dp-deposito-nombre">Depósito Central</span>, no a un café.</div>
+
+        <span class="field-label" style="margin-top:0">Buscar libro en el Catálogo</span>
+        <div class="search-wrap">
+          <input type="text" id="dp-search" placeholder="Título, autor o ISBN..." oninput="dpFiltrarCatalogo(this.value)" autocomplete="off">
+        </div>
+        <div class="results-list" id="dp-results"><div class="empty-mini">Escribí para buscar</div></div>
+        <button class="btn-link" onclick="dpTogglePanelCatalogo()">+ ¿No está? Agregarlo al Catálogo</button>
+        <div class="panel-sub" id="dp-panel-catalogo">
+          <h4>Agregar libro al Catálogo</h4>
+          <div class="form-grid">
+            <div class="full"><span class="field-label">Título *</span><input type="text" id="dp-cat-titulo"></div>
+            <div><span class="field-label">Autor *</span><input type="text" id="dp-cat-autor"></div>
+            <div><span class="field-label">ISBN</span><input type="text" id="dp-cat-isbn"></div>
+            <div><span class="field-label">Editorial</span><input type="text" id="dp-cat-editorial"></div>
+            <div><span class="field-label">Género *</span><select id="dp-cat-genero"></select></div>
+            <div class="full"><span class="field-label">Por qué leerlo (opcional)</span><textarea id="dp-cat-resumen"></textarea></div>
+          </div>
+          <button class="btn-full primary" style="margin-top:10px" onclick="dpGuardarEnCatalogo()">Guardar en Catálogo</button>
+        </div>
+
+        <div class="panel-sub" id="dp-panel-donante">
+          <h4>🎁 Datos del donante</h4>
+          <span class="field-label" style="margin-top:0">Nombre *</span>
+          <input type="text" id="dp-donante-nombre">
+          <span class="field-label">Teléfono</span>
+          <input type="text" id="dp-donante-telefono">
+          <div style="font-size:.72rem;color:var(--muted);margin-top:6px">Se aplica a los libros marcados como "Donación".</div>
+        </div>
+
+        <div class="counter" id="dp-counter">0 títulos · 0 ejemplares</div>
+        <div id="dp-items-list"><div class="empty-mini">Todavía no agregaste libros</div></div>
+
+        <span class="field-label">Notas (opcional)</span>
+        <textarea id="dp-notas" placeholder="Cualquier observación..."></textarea>
+
+        <div class="msg-error" id="dp-err"></div>
+        <button class="btn-full primary" id="dp-btn-crear" disabled onclick="dpCrearIngreso()">📥 Registrar ingreso</button>
+      </div>
+
+      <div id="dp-success" style="display:none">
+        <div class="success-box">
+          <div class="ico">✅</div>
+          <p id="dp-success-msg"></p>
+        </div>
+        <button class="btn-full primary" onclick="dpCompartir()">📤 Compartir remito</button>
+        <button class="btn-full ghost" onclick="dpReset()">Registrar otro ingreso</button>
+      </div>
+    </div>
   </main>
 
   <nav class="bottom-nav">
@@ -406,6 +460,9 @@
     </button>
     <button data-sec="dashboard" data-titulo="📊 Dashboard" onclick="irA('dashboard', this)">
       <span class="ico">📊</span>Dashboard
+    </button>
+    <button data-sec="deposito" data-titulo="📥 Depósito" onclick="irA('deposito', this)">
+      <span class="ico">📥</span>Depósito
     </button>
   </nav>
 </div>
@@ -474,6 +531,7 @@ function irA(sec, btn){
   if (sec === 'encargos')  enInit();
   if (sec === 'deudas')    ddInit();
   if (sec === 'dashboard') dbInit();
+  if (sec === 'deposito')  dpInit();
 }
 
 // Helper para las pantallas que vienen (remitos, encargos, deudas,
@@ -1270,6 +1328,197 @@ function dbRender(meses){
       </div>
     </div>`;
   }).join('');
+}
+
+// ── Depósito (ingreso voluminoso) ─────────────────────────────────
+let dpCatalogo = [];
+let dpCatalogoResults = [];
+let dpItems = [];
+let dpDepositoInfo = null;
+let dpInicializado = false;
+let dpPdfUrl = '';
+let dpPdfTitulo = '';
+
+function dpInit(){
+  if (dpInicializado) return;
+  dpInicializado = true;
+
+  const generoSel = document.getElementById('dp-cat-genero');
+  generoSel.innerHTML = '<option value="">— Elegí —</option>' + GENEROS.map(g => `<option>${x(g)}</option>`).join('');
+
+  adminCall('adminGetDepositoInfo', [], function(info){
+    if (!info || !info.ok){ dpShowErr((info && info.error) || 'No se pudo cargar el Depósito Central.'); return; }
+    dpDepositoInfo = { id: info.id, nombre: info.nombre };
+    document.getElementById('dp-deposito-nombre').textContent = info.nombre;
+    dpActualizarBtn();
+  }, function(){ dpShowErr('No se pudo cargar el Depósito Central.'); });
+
+  adminCall('adminGetCatalogo', [], function(data){ dpCatalogo = data || []; });
+}
+
+function dpFiltrarCatalogo(q){
+  const el = document.getElementById('dp-results');
+  if (!q.trim()){ el.innerHTML = '<div class="empty-mini">Escribí para buscar</div>'; return; }
+  const s = q.toLowerCase();
+  const res = dpCatalogo.filter(b =>
+    (b.titulo || '').toLowerCase().includes(s) ||
+    (b.autor  || '').toLowerCase().includes(s) ||
+    String(b.isbn || '').includes(s)
+  );
+  if (!res.length){ el.innerHTML = '<div class="empty-mini">No encontrado. Usá "Agregarlo al Catálogo" abajo.</div>'; return; }
+  dpCatalogoResults = res.slice(0, 20);
+  el.innerHTML = dpCatalogoResults.map((b, i) => `
+    <div class="result-item">
+      <div class="result-info">
+        <div class="result-title">${x(b.titulo)}</div>
+        <div class="result-sub">${x(b.autor)}${b.genero ? ' · ' + x(b.genero) : ''}</div>
+      </div>
+      <button class="btn-add-book" onclick="dpAgregarLibro(${i})">+ Agregar</button>
+    </div>`).join('');
+}
+
+function dpAgregarLibro(i){
+  const libro = dpCatalogoResults[i];
+  dpItems.push({
+    isbn: libro.isbn || '', titulo: libro.titulo || '', autor: libro.autor || '',
+    editorial: libro.editorial || '', genero: libro.genero || '',
+    modalidad: 'consignacion', costo_firme: '', cantidad: 1
+  });
+  dpRenderItems();
+  dpActualizarBtn();
+  document.getElementById('dp-search').value = '';
+  document.getElementById('dp-results').innerHTML = '<div class="empty-mini">Escribí para buscar</div>';
+}
+
+function dpRenderItems(){
+  const wrap = document.getElementById('dp-items-list');
+  const totalEjemplares = dpItems.reduce((sum, it) => sum + (parseInt(it.cantidad, 10) || 1), 0);
+  document.getElementById('dp-counter').textContent =
+    dpItems.length + ' título' + (dpItems.length !== 1 ? 's' : '') + ' · ' + totalEjemplares + ' ejemplar' + (totalEjemplares !== 1 ? 'es' : '');
+  if (!dpItems.length){ wrap.innerHTML = '<div class="empty-mini">Todavía no agregaste libros</div>'; return; }
+  wrap.innerHTML = dpItems.map((it, i) => `
+    <div class="item-card">
+      <div class="top">
+        <div>
+          <div class="tit">${x(it.titulo)}</div>
+          <div class="sub">${x(it.autor)}</div>
+        </div>
+        <button class="btn-remove" onclick="dpQuitarItem(${i})">✕</button>
+      </div>
+      <select onchange="dpSetModalidad(${i}, this.value)">
+        <option value="consignacion" ${it.modalidad==='consignacion'?'selected':''}>Consignación</option>
+        <option value="firme" ${it.modalidad==='firme'?'selected':''}>Firme</option>
+        <option value="donacion" ${it.modalidad==='donacion'?'selected':''}>Donación</option>
+      </select>
+      ${it.modalidad === 'firme' ? `<input type="number" placeholder="$ costo firme" value="${x(it.costo_firme)}" min="0" onchange="dpSetCosto(${i}, this.value)">` : ''}
+      <span class="field-label">Cantidad</span>
+      <input type="number" value="${x(it.cantidad)}" min="1" onchange="dpSetCantidad(${i}, this.value)">
+    </div>`).join('');
+}
+
+function dpSetModalidad(i, val){ dpItems[i].modalidad = val; dpItems[i].costo_firme = ''; dpRenderItems(); dpActualizarPanelDonante(); }
+function dpSetCosto(i, val){ dpItems[i].costo_firme = val; }
+function dpSetCantidad(i, val){ const n = parseInt(val, 10); dpItems[i].cantidad = (n && n > 0) ? n : 1; dpRenderItems(); }
+function dpQuitarItem(i){ dpItems.splice(i, 1); dpRenderItems(); dpActualizarBtn(); dpActualizarPanelDonante(); }
+function dpHayDonacion(){ return dpItems.some(it => it.modalidad === 'donacion'); }
+function dpActualizarPanelDonante(){ document.getElementById('dp-panel-donante').classList.toggle('show', dpHayDonacion()); }
+
+function dpTogglePanelCatalogo(){
+  const p = document.getElementById('dp-panel-catalogo');
+  const q = document.getElementById('dp-search').value.trim();
+  p.classList.toggle('show');
+  if (p.classList.contains('show') && q) document.getElementById('dp-cat-titulo').value = q;
+}
+
+function dpGuardarEnCatalogo(){
+  const titulo    = document.getElementById('dp-cat-titulo').value.trim();
+  const autor     = document.getElementById('dp-cat-autor').value.trim();
+  const isbn      = document.getElementById('dp-cat-isbn').value.trim();
+  const editorial = document.getElementById('dp-cat-editorial').value.trim();
+  const genero    = document.getElementById('dp-cat-genero').value;
+  const resumen   = document.getElementById('dp-cat-resumen').value.trim();
+  if (!titulo || !autor || !genero){ dpShowErr('Completá título, autor y género.'); return; }
+
+  adminCall('adminAgregarLibroAlCatalogo', [{ titulo, autor, isbn, editorial, genero, resumen }], function(res){
+    if (!res.ok){ dpShowErr(res.error); return; }
+    dpCatalogo.push(res.libro);
+    document.getElementById('dp-panel-catalogo').classList.remove('show');
+    ['dp-cat-titulo','dp-cat-autor','dp-cat-isbn','dp-cat-editorial','dp-cat-resumen'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('dp-cat-genero').value = '';
+  }, function(){ dpShowErr('Error al guardar. Intentá de nuevo.'); });
+}
+
+function dpActualizarBtn(){
+  document.getElementById('dp-btn-crear').disabled = !dpDepositoInfo || dpItems.length === 0;
+}
+
+function dpCrearIngreso(){
+  if (!dpDepositoInfo){ dpShowErr('Todavía no cargó el Depósito Central.'); return; }
+  if (!dpItems.length){ dpShowErr('Agregá al menos un libro.'); return; }
+  const notas = document.getElementById('dp-notas').value.trim();
+  const btn = document.getElementById('dp-btn-crear');
+  document.getElementById('dp-err').style.display = 'none';
+
+  let donanteNombre = '', donanteTelefono = '';
+  if (dpHayDonacion()){
+    donanteNombre   = document.getElementById('dp-donante-nombre').value.trim();
+    donanteTelefono = document.getElementById('dp-donante-telefono').value.trim();
+    if (!donanteNombre){ dpShowErr('Ingresá el nombre del donante — hay libros marcados como Donación.'); return; }
+  }
+
+  btn.disabled = true; btn.textContent = '⏳ Registrando...';
+  adminCall('adminCrearRemitoEntrega', [{
+    cafeId: dpDepositoInfo.id, cafeName: dpDepositoInfo.nombre, items: dpItems, notas, donanteNombre, donanteTelefono
+  }], dpOnCreado, dpOnError);
+}
+
+function dpOnCreado(res){
+  const btn = document.getElementById('dp-btn-crear');
+  if (!res.ok){
+    btn.disabled = false; btn.textContent = '📥 Registrar ingreso';
+    dpShowErr('Error: ' + res.error);
+    return;
+  }
+  dpPdfUrl = res.pdfUrl;
+  dpPdfTitulo = 'Ingreso ' + res.id + ' — ' + dpDepositoInfo.nombre;
+  document.getElementById('dp-success-msg').textContent = 'Ingreso ' + res.id + ' registrado en ' + dpDepositoInfo.nombre + '.';
+  document.getElementById('dp-form').style.display = 'none';
+  document.getElementById('dp-success').style.display = '';
+}
+
+function dpOnError(){
+  const btn = document.getElementById('dp-btn-crear');
+  btn.disabled = false; btn.textContent = '📥 Registrar ingreso';
+  dpShowErr('Error al registrar el ingreso. Intentá de nuevo.');
+}
+
+function dpCompartir(){
+  if (navigator.share){
+    navigator.share({ title: dpPdfTitulo, text: dpPdfTitulo, url: dpPdfUrl }).catch(function(){});
+  } else {
+    window.open(dpPdfUrl, '_blank');
+  }
+}
+
+function dpReset(){
+  dpItems = [];
+  document.getElementById('dp-notas').value = '';
+  document.getElementById('dp-search').value = '';
+  document.getElementById('dp-panel-donante').classList.remove('show');
+  document.getElementById('dp-donante-nombre').value = '';
+  document.getElementById('dp-donante-telefono').value = '';
+  dpRenderItems();
+  const btn = document.getElementById('dp-btn-crear');
+  btn.disabled = !dpDepositoInfo;
+  btn.textContent = '📥 Registrar ingreso';
+  document.getElementById('dp-success').style.display = 'none';
+  document.getElementById('dp-form').style.display = '';
+}
+
+function dpShowErr(msg){
+  const el = document.getElementById('dp-err');
+  el.textContent = msg; el.style.display = '';
+  setTimeout(() => el.style.display = 'none', 4000);
 }
 </script>
 </body>
